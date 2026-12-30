@@ -14,7 +14,7 @@ def test_ranks_by_aligned_offsets_not_raw_count():
 
 def test_repeated_query_hash_pairs_with_every_offset():
     rows = [{"tune_id": "a", "hash": 9, "offset": 50}, {"tune_id": "a", "hash": 9, "offset": 51}]
-    assert rank_matches([(9, 0), (9, 1)], lookup(rows)) == [("a", 2)]
+    assert rank_matches([(9, 0), (9, 1)], lookup(rows)) == [("a", 3)]  # offset 50 twice, plus a neighbour
 
 
 def test_top_n_and_empty():
@@ -27,3 +27,14 @@ def test_top_n_and_empty():
 def test_ties_break_by_id():
     rows = [{"tune_id": t, "hash": 1, "offset": 0} for t in "cab"]
     assert rank_matches([(1, 0)], lookup(rows)) == [("a", 1), ("b", 1), ("c", 1)]
+
+
+def test_hits_split_between_neighbouring_offsets_count_together():
+    # A clip that starts between two frames lands some of its hits one frame over.
+    rows = [{"tune_id": "a", "hash": h, "offset": 100 + h + (h >= 6)} for h in range(11)]
+    assert rank_matches([(h, h) for h in range(11)], lookup(rows)) == [("a", 11)]
+
+
+def test_hits_further_apart_do_not_count_together():
+    rows = [{"tune_id": "a", "hash": h, "offset": 100 + h + 2 * (h >= 6)} for h in range(11)]
+    assert rank_matches([(h, h) for h in range(11)], lookup(rows)) == [("a", 6)]

@@ -2,15 +2,18 @@
 
 import asyncio
 import inspect
+import subprocess
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
+import numpy as np
 import pytest
-from conftest import clip, make_song, wav_bytes
+from conftest import clip, make_song, wav_bytes, write_wav
 from pymongo.errors import DuplicateKeyError
 from test_admin_routes import BAD, PW, song_form
 from test_public_routes import post
 
+from routes.admin import _same_audio, middle_seconds
 from routes.songs import get_health
 
 
@@ -71,6 +74,37 @@ def test_same_audio_under_another_name_is_409(client):
     client.post("/upload", headers=PW, **song_form(1, title="First"))
     r = client.post("/upload", headers=PW, **song_form(1, title="Second"))
     assert r.status_code == 409 and "First" in r.json()["detail"]
+
+
+def test_same_song_from_another_file_is_409(client, tmp_path):
+    # Another bitrate, and a longer lead-in, as a second download would have.
+    client.post("/upload", headers=PW, **song_form(1, title="First"))
+    source = write_wav(tmp_path, np.concatenate([np.zeros(5000, "float32"), make_song(1)]), "again.wav")
+    subprocess.run(["ffmpeg", "-v", "error", "-i", source, "-b:a", "64k", tmp_path / "again.mp3"], check=True)
+    form = {**song_form(1, title="Second"), "files": {"file": ("again.mp3", (tmp_path / "again.mp3").read_bytes())}}
+    assert client.post("/upload", headers=PW, **form).status_code == 409
+    assert client.post("/upload", headers=PW, **song_form(2, title="Third")).status_code == 201
+
+
+def test_a_few_shared_pairs_do_not_make_a_duplicate():
+    class Catalogue:
+        def find_hashes(self, values):
+            return [{"tune_id": "x", "hash": value, "offset": value} for value in values if value < 5]
+
+    assert _same_audio(Catalogue(), [(n, n) for n in range(20)]) is None
+
+
+def test_song_without_any_pairs_is_refused_clearly(client, monkeypatch):
+    monkeypatch.setattr("routes.admin.extract_fingerprint", lambda path: [(5, 100)])
+    response = client.post("/upload", headers=PW, **song_form(1))
+    assert response.status_code == 400 and response.json()["detail"]
+
+
+def test_duplicate_check_samples_by_time():
+    hashes = [(n, n // 100) for n in range(60_000)]  # 100 hashes a frame, 600 frames
+    offsets = [offset for _, offset in middle_seconds(hashes, 20)]
+    assert (min(offsets), max(offsets)) == (140, 459)  # 20 s is 320 frames, centred
+    assert middle_seconds(hashes[:1000], 20) == hashes[:1000]
 
 
 def test_database_itself_refuses_a_duplicate(catalogue):

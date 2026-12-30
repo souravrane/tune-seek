@@ -17,5 +17,9 @@ def rank_matches(
         for offset in query_offsets[row["hash"]]:
             alignments[row["tune_id"]][row["offset"] - offset] += 1
 
-    scores = [(tune_id, max(counts.values())) for tune_id, counts in alignments.items()]
+    # Neighbouring offsets count together: a clip that starts between two frames splits its hits over both.
+    scores = [
+        (tune_id, max(count + counts.get(offset + 1, 0) for offset, count in counts.items()))
+        for tune_id, counts in alignments.items()
+    ]
     return sorted(scores, key=lambda item: (-item[1], item[0]))[:top_n]
