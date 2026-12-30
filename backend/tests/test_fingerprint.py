@@ -1,18 +1,46 @@
 import tracemalloc
+from collections import Counter
 
 import numpy as np
 import pytest
-from conftest import make_song, write_wav
+from conftest import SR, make_song, write_wav
 
+from audio_processing import audio_fingerprinting
 from audio_processing.audio_fingerprinting import AudioError, extract_fingerprint
-from audio_processing.hashing import create_hashes, pack_hash
+from audio_processing.hashing import PAIRS_PER_PEAK, create_hashes, pack_hash
 
 
-def test_tone_maps_to_expected_bin(tmp_path):
-    t = np.arange(8192 * 3) / 8192
-    path = write_wav(tmp_path, np.sin(2 * np.pi * 1000 * t).astype("float32"), "tone.wav")
-    fp = extract_fingerprint(path)
-    assert len(fp) > 40 and {b for _, b in fp[2:-2]} == {250}  # 1000 Hz / 4 Hz per bin
+def tone(hertz, seconds, loudness=0.3):
+    return (loudness * np.sin(2 * np.pi * hertz * np.arange(int(SR * seconds)) / SR)).astype("float32")
+
+
+def bins(tmp_path, samples):
+    return {b for _, b in extract_fingerprint(write_wav(tmp_path, samples, "t.wav"))}
+
+
+def test_simultaneous_tones_are_both_kept(tmp_path):
+    # 4 Hz per bin
+    assert bins(tmp_path, tone(600, 3) + tone(2400, 3)) == {150, 600}
+
+
+def test_quieter_tone_survives_beside_a_loud_one(tmp_path):
+    assert {150, 600} <= bins(tmp_path, tone(600, 3, 0.5) + tone(2400, 3, 0.05))
+
+
+def test_hum_a_small_speaker_cannot_play_is_ignored(tmp_path):
+    assert bins(tmp_path, tone(60, 3, 0.6) + tone(1000, 3)) == {250}
+
+
+def test_sustained_tone_does_not_flood_the_index(tmp_path):
+    fp = extract_fingerprint(write_wav(tmp_path, tone(1000, 10), "t.wav"))
+    assert 2 <= len(fp) and len(create_hashes(fp)) < 400
+
+
+def test_peaks_do_not_depend_on_block_edges(tmp_path, monkeypatch):
+    path = write_wav(tmp_path, make_song(5), "song.wav")
+    whole = extract_fingerprint(path)
+    monkeypatch.setattr(audio_fingerprinting, "FRAMES_PER_BLOCK", 17)
+    assert extract_fingerprint(path) == whole and whole == sorted(whole)
 
 
 def test_silence_raises(tmp_path):
@@ -29,21 +57,19 @@ def test_garbage_and_empty_raise(tmp_path, data):
 
 
 def test_pack_hash_is_unique_and_small():
-    assert pack_hash(250, 251, 1) == 250 << 14 | 251 << 3 | 1
-    assert pack_hash(1024, 1024, 4) < 2**31
+    assert pack_hash(250, 251, 1) == 250 << 17 | 251 << 6 | 1
+    assert pack_hash(1024, 1024, 63) < 2**31
     assert pack_hash(1, 2, 3) != pack_hash(2, 1, 3)
 
 
-def test_create_hashes_pairs_next_four():
-    fp = [(i, 100 + i) for i in range(10)]
-    hashes = create_hashes(fp)
-    assert len(hashes) == 4 * 6 + 3 + 2 + 1
-    assert hashes[0] == (pack_hash(100, 101, 1), 0)
+def test_pairs_never_share_a_frame_or_outgrow_their_bits():
+    fp = [(0, 100), (0, 200), (3, 300), (80, 400)]
+    assert create_hashes(fp) == [(pack_hash(100, 300, 3), 0), (pack_hash(200, 300, 3), 0)]
 
 
-def test_gap_too_wide_to_pack_is_not_paired():
-    # Without the guard, a gap of 8 would spill into the target bin and collide with another pair.
-    assert create_hashes([(0, 100), (8, 101)]) == []
+def test_pairs_per_peak_are_limited():
+    hashes = create_hashes([(t, 100 + t % 7) for t in range(60)])
+    assert max(Counter(offset for _, offset in hashes).values()) <= PAIRS_PER_PEAK
 
 
 def test_long_song_stays_small_in_memory(tmp_path):
@@ -51,7 +77,7 @@ def test_long_song_stays_small_in_memory(tmp_path):
     path = write_wav(tmp_path, np.tile(make_song(1), 60), "long.wav")
     tracemalloc.start()
     try:
-        assert len(extract_fingerprint(path)) == 12 * 60 * 16 + 1
+        assert extract_fingerprint(path)[-1][0] > 11 * 60 * SR / audio_fingerprinting.HOP_LENGTH  # read to the end
         assert tracemalloc.get_traced_memory()[1] < 100 * 1024 * 1024
     finally:
         tracemalloc.stop()
