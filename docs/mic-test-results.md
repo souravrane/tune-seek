@@ -37,4 +37,15 @@ This test is informational. Only the real microphone tries below decide.
 
 To pass: at least 8 of the 10 quiet tries put the right song first and mark it as the best match, and no outside song is marked as the best match.
 
-Not run yet.
+Four tries reached the backend on 2026-12-30, read from its log. The song played is assumed from the agreed order (tries 1 to 4), not confirmed.
+
+| Try | Played (assumed) | Top three and scores | Right song first | Best match (40 or more) |
+|---|---|---|---|---|
+| 1 | Bossa Antigua | Kool Kats 26, Funkorama 16, Volatile Reaction 13 | no | no |
+| 2 | Carefree | Bossa Antigua 16, Kool Kats 14, Volatile Reaction 13 | no | no |
+| 3 | Desert City | Volatile Reaction 13, Bossa Antigua 9, Dhaka 9 | no | no |
+| 4 | Dhaka | Dhaka 198, Funkorama 29, Sneaky Snitch 8 | yes | yes |
+
+**Result: fail**, if the order above is right. Three misses leave at most 7 of 10, below the 8 needed. The noise tries and the outside songs were not run, and would not change this.
+
+Try 4 shows that recording, upload and matching all work, so the weak part is the fingerprint, as the automated test suggested.
