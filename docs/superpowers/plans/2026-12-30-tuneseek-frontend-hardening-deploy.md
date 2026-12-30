@@ -776,6 +776,7 @@ Expected: all green. Commit: `git add -A && git commit -m "chore: Render bluepri
   4. **Vercel:** import the repo with root directory `frontend`, set `NEXT_PUBLIC_API_URL` to the Render address, deploy.
   5. **Render again:** set `ALLOWED_ORIGINS` to the Vercel address exactly (scheme and host, no trailing slash) and redeploy.
   6. **Uptime monitor:** a free monitor requesting `<Render address>/health` every 5 minutes.
+  7. **Domain (owner's request):** serve the site at `tuneseek.souravrane.com`. Add it to the Vercel project, create the DNS record Vercel shows where souravrane.com is managed, then add `https://tuneseek.souravrane.com` to `ALLOWED_ORIGINS` on Render. Use this address for the phone checks and for sharing.
 - [ ] **Step 4: Check the live site before sharing it.**
   - `curl <Render address>/health` returns `{"status":"ok"}`; `curl -H "Origin: https://evil.example" -X OPTIONS -H "Access-Control-Request-Method: POST" <Render address>/match -i` shows no `access-control-allow-origin` header.
   - Load the launch songs through `/admin` on the live site.
