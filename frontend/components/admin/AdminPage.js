@@ -34,7 +34,7 @@ function Catalogue({ password, onLock }) {
 
   const refresh = useCallback(
     () =>
-      withWake(() => listSongs()).then(
+      withWake((signal) => listSongs({ signal })).then(
         (body) => {
           setCatalogue(body);
           setFailed(false);

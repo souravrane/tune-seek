@@ -44,6 +44,8 @@ test("error kinds", () => {
   assert.equal(errorKind(new ApiError(413, "x")), "tooLarge");
   assert.equal(errorKind(new ApiError(400, "x")), "badAudio");
   assert.equal(errorKind(new ApiError(0, "x")), "unreachable");
+  assert.equal(errorKind(new ApiError(503, "The server is busy right now.")), "refused");
+  assert.equal(errorKind(new ApiError(500, "x")), "refused");
 });
 
 test("bar scale", () => {

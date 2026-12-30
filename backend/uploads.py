@@ -6,6 +6,8 @@ from pathlib import Path
 from fastapi import HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 
+from security import TOO_MANY_MATCHES, client_address, require_admin
+
 CHUNK = 1024 * 1024
 FORM_OVERHEAD = 64 * 1024  # room for the multipart wrapper and the text fields
 
@@ -32,10 +34,22 @@ def temp_audio(file: UploadFile, max_bytes: int):
         path.unlink(missing_ok=True)
 
 
-async def limit_body(request: Request, call_next):
-    """Refuse oversized bodies before they are parsed, since parsing spools them to disk."""
+async def guard_uploads(request: Request, call_next):
+    """Refuse what can be refused from the headers alone.
+
+    Routes and their dependencies only run once the whole body has been received and spooled to
+    disk, so without this anyone could make the server take in large files.
+    """
     if request.method == "POST":
-        settings = request.app.state.settings
+        state = request.app.state
+        settings = state.settings
+        if request.url.path == "/upload" and settings.admin_password:
+            try:
+                require_admin(request)
+            except HTTPException as error:
+                return JSONResponse({"detail": error.detail}, error.status_code)
+        if request.url.path == "/match" and state.match_limiter.blocked(client_address(request)):
+            return JSONResponse({"detail": TOO_MANY_MATCHES}, 429)
         limit = settings.match_max_bytes if request.url.path == "/match" else settings.upload_max_bytes
         length = request.headers.get("content-length", "")
         if not length.isdigit():

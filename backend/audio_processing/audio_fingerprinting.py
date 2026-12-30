@@ -8,9 +8,10 @@ SAMPLE_RATE = 8192
 N_FFT = 2048
 HOP_LENGTH = 512
 MIN_ENERGY = 1e-6
+MIN_SECONDS = 1  # shorter clips can line up with almost anything
 MAX_SECONDS = 15 * 60
 FRAMES_PER_BLOCK = 512
-FFMPEG_TIMEOUT = 120
+FFMPEG_TIMEOUT = 600  # a 15 minute song takes minutes on a tenth of a CPU
 # Real audio containers only. Playlist formats would let an upload point ffmpeg at other files or addresses.
 FFMPEG_FORMATS = "matroska,webm,mov,mp4,m4a,3gp,aac,mp3,ogg,flac,wav,aiff,amr,asf"
 WINDOW = (0.5 - 0.5 * np.cos(2 * np.pi * np.arange(N_FFT) / N_FFT)).astype("float32")
@@ -31,7 +32,7 @@ def extract_fingerprint(audio_path, duration: float | None = None) -> list[tuple
         raise AudioError(f"That file is longer than {MAX_SECONDS // 60} minutes.")
 
     fingerprint = []
-    if len(waveform) >= N_FFT and np.sum(waveform**2) >= MIN_ENERGY:
+    if len(waveform) >= MIN_SECONDS * SAMPLE_RATE and np.sum(waveform**2) >= MIN_ENERGY:
         fingerprint = _loudest_bins(waveform)
     if len(fingerprint) < 2:
         raise AudioError("That clip is silent or too short to match.")

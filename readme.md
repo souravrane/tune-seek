@@ -74,4 +74,11 @@ Limits: 10 MB per clip and 10 tries a minute, 30 MB and 15 minutes per song, 5 w
 4. **Render again:** set `ALLOWED_ORIGINS` to the exact Vercel address.
 5. **Uptime monitor:** have a free monitor request `/health` every 5 minutes. Render's free service otherwise sleeps after 15 minutes and takes about a minute to wake. Its 750 free hours a month cover one always-awake service, not two.
 
+Before sharing the address, check two things on the live site:
+
+- The page finds a match. If every match fails with status 411, Render's proxy is not passing on `Content-Length`; see `guard_uploads` in `backend/uploads.py`.
+- A forged address does not dodge the lockout. Send six requests to `/admin/verify` with a wrong `X-Admin-Password` and a different `CF-Connecting-IP` header each time. The sixth must answer 429.
+
+On Render's free CPU a match takes 2 to 4 seconds, and adding a song about 10 seconds per minute of music. If the backend cannot reach MongoDB when it starts, it exits and Render restarts it.
+
 Run a single backend instance with one worker, because the rate limits are held in memory. They identify visitors by the `CF-Connecting-IP` header that Render's Cloudflare layer sets; on a host without Cloudflare, revisit `client_address` in `backend/security.py`.

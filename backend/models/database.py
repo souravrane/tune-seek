@@ -1,3 +1,4 @@
+import unicodedata
 from collections.abc import Iterator
 
 from bson import ObjectId
@@ -15,8 +16,13 @@ class Catalogue:
 
     def setup_indexes(self) -> None:
         self.tunes.create_index("tune_id", unique=True)
+        self.tunes.create_index("key", unique=True)
         self.hashes.create_index("hash")
         self.hashes.create_index("tune_id")
+
+    def remove_leftovers(self) -> None:
+        """Delete hashes without a song, left behind if the server stopped in the middle of an upload."""
+        self.hashes.delete_many({"tune_id": {"$nin": self.tunes.distinct("tune_id")}})
 
     def count(self) -> int:
         return self.tunes.count_documents({})
@@ -28,12 +34,12 @@ class Catalogue:
         return {doc["tune_id"]: _song(doc) for doc in self.tunes.find({"tune_id": {"$in": ids}})}
 
     def exists(self, name: str, artist: str) -> bool:
-        wanted = _key(name, artist)
-        return any(_key(song["name"], song["artist"]) == wanted for song in self.list_songs())
+        return self.tunes.count_documents({"key": _key(name, artist)}) > 0
 
     def add_song(self, name, artist, hashes: list[tuple[int, int]], url=None, image=None) -> dict:
         tune_id = str(ObjectId())
         tune = {"tune_id": tune_id, "name": name, "artist": artist, "url": url, "image": image}
+        tune["key"] = _key(name, artist)
         try:
             # The tune goes last, so a song is never listed before it can be matched.
             self.hashes.insert_many([{"tune_id": tune_id, "hash": h, "offset": t} for h, t in hashes])
@@ -44,9 +50,9 @@ class Catalogue:
         return _song(tune)
 
     def delete_song(self, song_id: str) -> bool:
-        deleted = self.tunes.delete_one({"tune_id": song_id}).deleted_count
+        # Hashes first: if this stops halfway the song is still listed, so it can be removed again.
         self.hashes.delete_many({"tune_id": song_id})
-        return deleted > 0
+        return self.tunes.delete_one({"tune_id": song_id}).deleted_count > 0
 
     def find_hashes(self, hash_values: list[int]) -> Iterator[dict]:
         unique = list(set(hash_values))
@@ -64,5 +70,6 @@ def _song(doc: dict) -> dict:
     return {"id": doc["tune_id"], **{field: doc[field] for field in ("name", "artist", "url", "image")}}
 
 
-def _key(name: str, artist: str) -> tuple[str, str]:
-    return name.strip().casefold(), artist.strip().casefold()
+def _key(name: str, artist: str) -> str:
+    """The same for names that look the same: case, spacing and accent encoding do not count."""
+    return "\n".join(" ".join(unicodedata.normalize("NFKC", part).casefold().split()) for part in (name, artist))

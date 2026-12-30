@@ -18,6 +18,8 @@ class Settings:
     match_seconds: int = 20
     match_rate_limit: int = 10  # per client address per minute
     admin_fail_limit: int = 5  # wrong passwords per client address per 15 minutes
+    match_concurrency: int = 2  # clips fingerprinted at once
+    match_queue_seconds: float = 20  # how long a clip waits its turn before "busy"
 
 
 def load_settings(env: Mapping[str, str] = os.environ) -> Settings:

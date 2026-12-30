@@ -1,14 +1,19 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
+from pymongo.errors import DuplicateKeyError
 
 from audio_processing.audio_fingerprinting import AudioError, extract_fingerprint
 from audio_processing.hashing import create_hashes
+from audio_processing.matcher import rank_matches
 from models.schemas import Song
 from security import require_admin
 from uploads import temp_audio
 
 router = APIRouter(dependencies=[Depends(require_admin)])
+
+DUPLICATE = "That song is already in the catalogue."
+SAMPLE_HASHES = 1200  # about 20 seconds
 
 
 @router.get("/admin/verify", status_code=204)
@@ -30,23 +35,41 @@ def upload_song(
     if not title or not artist:
         raise HTTPException(422, "Enter a title and an artist.")
     url, image = _link(url, "song link"), _link(image, "cover image link")
-    if catalogue.count() >= settings.max_songs:
-        raise HTTPException(409, f"The catalogue is full ({settings.max_songs} songs). Remove a song first.")
-    if catalogue.exists(title, artist):
-        raise HTTPException(409, "That song is already in the catalogue.")
 
-    with temp_audio(file, settings.upload_max_bytes) as path:
+    # One upload at a time, so two at once cannot both pass the checks.
+    with request.app.state.upload_lock:
+        if catalogue.count() >= settings.max_songs:
+            raise HTTPException(409, f"The catalogue is full ({settings.max_songs} songs). Remove a song first.")
+        if catalogue.exists(title, artist):
+            raise HTTPException(409, DUPLICATE)
         try:
-            fingerprint = extract_fingerprint(path)
+            with temp_audio(file, settings.upload_max_bytes) as path:
+                hashes = create_hashes(extract_fingerprint(path))
+            if same := _same_audio(catalogue, hashes):
+                raise HTTPException(409, f"That audio is already in the catalogue as {same}.")
+            return Song(**catalogue.add_song(title, artist, hashes, url=url, image=image))
         except AudioError as error:
             raise HTTPException(400, str(error)) from error
-    return Song(**catalogue.add_song(title, artist, create_hashes(fingerprint), url=url, image=image))
+        except DuplicateKeyError as error:
+            raise HTTPException(409, DUPLICATE) from error
 
 
 @router.delete("/songs/{song_id}", status_code=204)
 def delete_song(request: Request, song_id: str) -> None:
     if not request.app.state.catalogue.delete_song(song_id):
         raise HTTPException(404, "No such song.")
+
+
+def _same_audio(catalogue, hashes: list[tuple[int, int]]) -> str | None:
+    """The name of the song that most of this one's middle lines up with, if there is one."""
+    start = max(0, (len(hashes) - SAMPLE_HASHES) // 2)
+    sample = hashes[start : start + SAMPLE_HASHES]
+    for song_id, score in rank_matches(sample, catalogue.find_hashes, top_n=None):
+        if score < len(sample) / 2:
+            return None
+        if song := catalogue.get_songs([song_id]).get(song_id):
+            return song["name"]
+    return None
 
 
 def _link(value: str, label: str) -> str | None:

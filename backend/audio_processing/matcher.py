@@ -5,9 +5,9 @@ from collections.abc import Callable, Iterable, Mapping
 def rank_matches(
     audio_hashes: list[tuple[int, int]],
     find_hashes: Callable[[list[int]], Iterable[Mapping]],
-    top_n: int = 3,
+    top_n: int | None = 3,
 ) -> list[tuple[str, int]]:
-    """Rank tunes by how many of the clip's hashes line up at one time offset."""
+    """Rank tunes by how many of the clip's hashes line up at one time offset. top_n=None returns all."""
     query_offsets = defaultdict(list)
     for hash_value, offset in audio_hashes:
         query_offsets[hash_value].append(offset)

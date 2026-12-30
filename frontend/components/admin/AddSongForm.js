@@ -29,7 +29,7 @@ export default function AddSongForm({ password, full, onAdded, onLock }) {
     const problem = songProblem(song);
     if (problem) return setMessage(problem);
     setBusy(true);
-    setMessage("Fingerprinting can take up to a minute.");
+    setMessage("Fingerprinting takes a minute or more on the free server. Keep this page open.");
     try {
       const added = await uploadSong(password, song);
       setSong(BLANK);

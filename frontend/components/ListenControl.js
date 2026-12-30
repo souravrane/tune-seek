@@ -34,6 +34,7 @@ export default function ListenControl({ state, onListen, onCancel }) {
         <MicrophoneIcon weight="fill" size={48} aria-hidden />
       </button>
       <p className="title-2">{waiting ? "Allow the microphone to start" : "Tap to listen"}</p>
+      {waiting && <button type="button" className="btn btn-ghost button-sm" onClick={onCancel}>Cancel</button>}
     </>
   );
 }

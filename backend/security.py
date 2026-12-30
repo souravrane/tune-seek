@@ -5,6 +5,8 @@ from threading import Lock
 
 from fastapi import HTTPException, Request
 
+TOO_MANY_MATCHES = "Too many tries. Wait a minute and try again."
+
 PRUNE_ABOVE = 1000
 
 

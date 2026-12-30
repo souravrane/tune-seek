@@ -26,7 +26,7 @@ export default function AdminGate({ onUnlock }) {
       try {
         // Request headers cannot carry characters beyond Latin 1, so such a password is never right.
         if (/[^\x00-\xff]/.test(password)) throw { status: 401 };
-        await withWake(() => verifyAdmin(password), { onWaking: () => setWaking(true) });
+        await withWake((signal) => verifyAdmin(password, { signal }), { onWaking: () => setWaking(true) });
         sessionStorage.setItem(STORAGE_KEY, password);
         onUnlock(password);
       } catch (error) {

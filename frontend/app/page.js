@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  ClockIcon, EarIcon, FileAudioIcon, MicrophoneIcon, MicrophoneSlashIcon, UploadSimpleIcon, WifiSlashIcon,
+  ClockIcon, EarIcon, FileAudioIcon, MicrophoneIcon, MicrophoneSlashIcon, UploadSimpleIcon, WarningIcon, WifiSlashIcon,
 } from "@phosphor-icons/react";
 import { useEffect, useReducer, useRef, useState } from "react";
 import CatalogueList from "@/components/CatalogueList";
@@ -20,6 +20,7 @@ const ERRORS = {
   rateLimited: { icon: ClockIcon, title: "Too many tries", text: "Wait a minute and try again." },
   tooLarge: { icon: FileAudioIcon, title: "That file is over 10 MB", text: "Choose a shorter clip." },
   badAudio: { icon: FileAudioIcon, title: "That clip did not work" },
+  refused: { icon: WarningIcon, title: "That did not work" },
   unreachable: {
     icon: WifiSlashIcon,
     title: "The server is not responding",
@@ -30,50 +31,69 @@ const ERRORS = {
 export default function ListenPage() {
   const [state, dispatch] = useReducer(reduce, initialState);
   const [songs, setSongs] = useState(null);
-  const recording = useRef(null);
+  const attempt = useRef(null); // AbortController of the recording or match in progress
   const picker = useRef(null);
   const busy = ["requesting", "listening", "matching", "waking"].includes(state.view);
 
   useEffect(() => {
     // Also wakes a sleeping backend while the visitor is still reading.
-    withWake(() => listSongs()).then((body) => setSongs(body.songs), () => {});
-    return () => recording.current?.abort();
+    const leaving = new AbortController();
+    withWake((signal) => listSongs({ signal }), { signal: leaving.signal }).then(
+      (body) => setSongs(body.songs),
+      () => {},
+    );
+    return () => {
+      leaving.abort();
+      attempt.current?.abort();
+    };
   }, []);
 
-  async function match(clip) {
+  /** Run one attempt; Cancel aborts it, and whatever it was doing is ignored from then on. */
+  async function run(work) {
+    const controller = new AbortController();
+    const { signal } = controller;
+    attempt.current = controller;
+    const send = (event) => signal.aborted || dispatch(event);
     try {
-      if (clip.size > MAX_CLIP_BYTES) throw new ApiError(413, "That file is over 10 MB.");
-      const response = await withWake(() => matchAudio(clip), { onWaking: () => dispatch({ type: "waking" }) });
-      dispatch({ type: "matched", response });
+      await work(signal, send);
     } catch (error) {
-      dispatch({ type: "failed", error });
+      send({ type: "failed", error });
     }
   }
 
-  async function listen() {
-    const controller = new AbortController();
-    recording.current = controller;
-    dispatch({ type: "listen" });
-    let clip;
-    try {
-      clip = await recordClip({
-        seconds: RECORD_SECONDS,
-        signal: controller.signal,
-        onStart: (seconds) => dispatch({ type: "recordingStarted", seconds }),
-        onTick: (secondsLeft) => dispatch({ type: "tick", secondsLeft }),
-      });
-    } catch (error) {
-      dispatch(controller.signal.aborted ? { type: "cancel" } : { type: "failed", error });
-      return;
-    }
-    dispatch({ type: "recorded" });
-    await match(clip);
+  function cancel() {
+    attempt.current?.abort();
+    dispatch({ type: "cancel" });
   }
+
+  async function match(clip, signal, send) {
+    if (clip.size > MAX_CLIP_BYTES) throw new ApiError(413, "That file is over 10 MB.");
+    const response = await withWake((given) => matchAudio(clip, { signal: given }), {
+      signal,
+      onWaking: () => send({ type: "waking" }),
+    });
+    send({ type: "matched", response });
+  }
+
+  const listen = () =>
+    run(async (signal, send) => {
+      send({ type: "listen" });
+      const clip = await recordClip({
+        seconds: RECORD_SECONDS,
+        signal,
+        onStart: (seconds) => send({ type: "recordingStarted", seconds }),
+        onTick: (secondsLeft) => send({ type: "tick", secondsLeft }),
+      });
+      send({ type: "recorded" });
+      await match(clip, signal, send);
+    });
 
   function choose(file) {
     if (!file || busy) return;
-    dispatch({ type: "fileChosen" });
-    match(file);
+    run(async (signal, send) => {
+      send({ type: "fileChosen" });
+      await match(file, signal, send);
+    });
   }
 
   const chooseButton = (className, label) => (
@@ -134,7 +154,7 @@ export default function ListenPage() {
 
       {["idle", "requesting", "listening"].includes(state.view) && (
         <div className="mt-12 flex flex-col items-center gap-4">
-          <ListenControl state={state} onListen={listen} onCancel={() => recording.current?.abort()} />
+          <ListenControl state={state} onListen={listen} onCancel={cancel} />
           {state.view === "idle" && chooseButton("btn-text button-sm", "or choose an audio file")}
         </div>
       )}
@@ -162,6 +182,9 @@ export default function ListenPage() {
             {state.view === "waking" ? "This can take up to a minute." : "This takes a few seconds."}
           </p>
           <ResultSkeleton />
+          <div className="mt-6 text-center">
+            <button type="button" className="btn btn-ghost button-sm" onClick={cancel}>Cancel</button>
+          </div>
         </div>
       )}
 

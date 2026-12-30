@@ -13,5 +13,5 @@ RUN useradd --no-create-home app
 USER app
 ENV PYTHONUNBUFFERED=1
 
-# One worker: the rate limits are held in memory.
-CMD ["sh", "-c", "exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]
+# One worker: the rate limits are held in memory. The cap bounds how much can be spooled to disk at once.
+CMD ["sh", "-c", "exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1 --limit-concurrency 64"]

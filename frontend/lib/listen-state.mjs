@@ -13,7 +13,7 @@ export function errorKind(error) {
   if (error?.status === 429) return "rateLimited";
   if (error?.status === 413) return "tooLarge";
   if (error?.status === 400) return "badAudio";
-  return "unreachable";
+  return error?.status > 0 ? "refused" : "unreachable";
 }
 
 /** Bar length relative to the best score, kept visible for any score above zero. */
