@@ -1,7 +1,6 @@
 import dataclasses
 import io
 
-import librosa
 import mongomock
 import numpy as np
 import pytest
@@ -48,7 +47,8 @@ def clip(seed, start=3.1, seconds=6.0):
 
 
 def resample(samples, sr):
-    return librosa.resample(samples, orig_sr=SR, target_sr=sr)
+    seconds = np.arange(int(len(samples) * sr / SR)) / sr
+    return np.interp(seconds, np.arange(len(samples)) / SR, samples).astype("float32")
 
 
 @pytest.fixture

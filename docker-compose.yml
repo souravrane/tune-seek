@@ -1,4 +1,16 @@
 services:
+  api:
+    build: ./backend
+    env_file: backend/.env
+    environment:
+      MONGODB_URI: mongodb://mongo:27017
+    ports:
+      - "127.0.0.1:8000:8000"
+    mem_limit: 512m  # the same as Render's free service
+    memswap_limit: 512m
+    depends_on:
+      - mongo
+
   mongo:
     image: mongo:7
     ports:
