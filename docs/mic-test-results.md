@@ -64,3 +64,34 @@ The old fingerprint on the repeatable test: 5 clips from each of the 13 songs. `
 | room | 34/50 | 16/50 | 40 |
 
 59 is the lowest threshold that keeps every outside clip out. At that setting the old fingerprint recognises about a third of room-like clips, in line with the live tries (1 of 4).
+
+## The new fingerprint
+
+Several peaks per moment, each paired with the next 8, instead of one peak per frame. Same test, with 10 clips from each song.
+
+| step | right song first | right and confident at 20 | outside clips wrongly confident at 20 | median score | median runner up |
+|---|---|---|---|---|---|
+| clean | 100/100 | 100/100 | 1/30 | 528 | 5 |
+| opus | 100/100 | 100/100 | 1/30 | 441.5 | 5 |
+| band | 100/100 | 100/100 | 1/30 | 470 | 5 |
+| noise | 100/100 | 100/100 | 1/30 | 353 | 5 |
+| echo | 100/100 | 99/100 | 0/30 | 86.5 | 4 |
+| room | 99/100 | about 85/100 | 1/30 | 58 | 4 |
+
+- The script suggests a threshold of 19, the lowest that lets through at most one outside clip in thirty. `MATCH_MIN_SCORE` stays at its default of 20.
+- The outside clips come from only three songs, so the false match rate is a rough figure.
+- These clips are degraded by software. Real recordings have not been tested with this fingerprint yet.
+
+**Settings.** Chosen by a sweep over neighbourhood size, peaks per band, pairs per peak, frequency range, hop and number of bands, with two clip types harsher than `room` added. Most settings made little difference. A neighbourhood of 8 bins and 3 frames with 3 peaks per band did as well as any and stores the least.
+
+**Duplicates.** A copy re-encoded at 64 kbit/s with a shifted start lines up 32 to 47% of its hashes with the original. Different songs line up less than 1%. The check refuses at 5%.
+
+**Cost at Render's size** (0.1 CPU, 512 MB):
+
+| Measure | Result | Limit set in the plan |
+|---|---|---|
+| One match | 2.1 to 3.6 s | 6 s |
+| Two matches at once | 5.2 s | |
+| Adding a 14 minute song | 175 s | |
+| Memory peak, 14 minute song | 183 MiB | 350 MB |
+| Database, 10 songs (31 minutes) | 12 MB on disk with indexes | 200 MB for 20 songs |

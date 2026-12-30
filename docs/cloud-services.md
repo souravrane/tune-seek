@@ -48,7 +48,7 @@ Visitor's browser ──> Vercel   (the page itself, at tuneseek.souravrane.com)
 ## Limits worth remembering
 
 - **Render** sleeps after 15 minutes without requests and takes about a minute to wake, which is what the monitor prevents. Its 750 free hours a month cover one always-awake service, not two.
-- **Render** has 512 MB of memory and a tenth of a CPU: about 2 to 4 seconds a match, and roughly 10 seconds per minute of music when adding a song.
+- **Render** has 512 MB of memory and a tenth of a CPU: about 2 to 4 seconds a match, and roughly 12 seconds per minute of music when adding a song.
 - **Atlas** holds 512 MB, far more than 20 songs need.
 
 ## Common changes

@@ -80,17 +80,17 @@ Starting values, to be tuned in Step 4:
 | Peaks per second | 25 | 15 to 40 |
 | Pairs per peak | 8 | 5 to 12 |
 
-- [ ] **Step 1:** Write failing tests:
+- [x] **Step 1:** Write failing tests:
   - Two simultaneous tones (600 and 2400 Hz) both appear, as bins 150 and 600.
   - A 60 Hz hum twice as loud as a 1000 Hz tone does not hide bin 250.
   - A 10 second sustained tone yields fewer than 400 hashes.
   - `pack_hash` is unique for swapped bins and fits 31 bits; no pair has a gap of 0 or above 63.
   - Fingerprinting in blocks gives the same peaks as in one piece, including at block edges.
   - The existing silence, garbage, short clip, long song memory and overlong tests still pass. The single-peak and "next four" tests are replaced by the ones above.
-- [ ] **Step 2:** Implement with numpy only, a block of frames at a time, with blocks overlapping by the neighbourhood size.
-- [ ] **Step 3:** Run `.venv/bin/pytest -q`. Expected: all pass, including the browser format and API tests.
-- [ ] **Step 4:** Tune on the degraded clips only, with a throwaway sweep script outside the repo. Change one setting at a time and keep the smallest number of hashes that meets the targets. The recordings are not used for tuning, so that they stay an honest check.
-- [ ] **Step 5:** Commit, with the chosen values and the sweep table in `docs/mic-test-results.md`.
+- [x] **Step 2:** Implement with numpy only, a block of frames at a time, with blocks overlapping by the neighbourhood size.
+- [x] **Step 3:** Run `.venv/bin/pytest -q`. Expected: all pass, including the browser format and API tests.
+- [x] **Step 4:** Tune on the degraded clips only, with a throwaway sweep script outside the repo. Change one setting at a time and keep the smallest number of hashes that meets the targets. The recordings are not used for tuning, so that they stay an honest check.
+- [x] **Step 5:** Commit, with the chosen values and the sweep table in `docs/mic-test-results.md`.
 
 ### Task 3: Scoring
 
@@ -100,18 +100,18 @@ Starting values, to be tuned in Step 4:
 - Produces: `rank_matches` scores a song by its best time offset plus the larger of the two neighbouring offsets, because a clip that starts between frames splits its hits across two.
 - Produces: `_same_audio` samples the middle 20 seconds by time instead of a fixed 1200 hashes, and still refuses at half or more.
 
-- [ ] **Step 1:** Write failing tests: hits split 6 and 5 across neighbouring offsets score 11; hits split across offsets 0 and 2 do not add up; a song re-encoded at 64 kbit/s is refused as a duplicate; a different song is not.
-- [ ] **Step 2:** Implement and run `.venv/bin/pytest -q`. Expected: all pass.
-- [ ] **Step 3:** Run `mic_test.py` with `--recordings`. Choose `MATCH_MIN_SCORE` from the threshold table and check it against the Targets table. **If a target is missed, stop and report.**
-- [ ] **Step 4:** Commit.
+- [x] **Step 1:** Write failing tests: hits split 6 and 5 across neighbouring offsets score 11; hits split across offsets 0 and 2 do not add up; a song re-encoded at 64 kbit/s is refused as a duplicate; a different song is not.
+- [x] **Step 2:** Implement and run `.venv/bin/pytest -q`. Expected: all pass.
+- [ ] **Step 3:** (threshold chosen; recordings still to be made) Run `mic_test.py` with `--recordings`. Choose `MATCH_MIN_SCORE` from the threshold table and check it against the Targets table. **If a target is missed, stop and report.**
+- [x] **Step 4:** Commit.
 
 ### Task 4: Cost and clean-up
 
 **Files:** Modify `render.yaml`, `backend/.env.example`, `backend/config.py`, `readme.md`, `docs/cloud-services.md`, `docs/mic-test-results.md`
 
-- [ ] **Step 1:** Empty the local catalogue (test songs only; old and new hashes do not mix) and add the 10 songs again.
-- [ ] **Step 2:** Time one match and a 14 minute upload in the container at 0.1 CPU and 512 MB, and measure the database size. Compare with the Targets table and state the estimate for 20 songs.
-- [ ] **Step 3:** Set the new threshold everywhere it has a default, and update the README's "How matching works", timings and mic test commands.
+- [x] **Step 1:** Empty the local catalogue (test songs only; old and new hashes do not mix) and add the 10 songs again.
+- [x] **Step 2:** Time one match and a 14 minute upload in the container at 0.1 CPU and 512 MB, and measure the database size. Compare with the Targets table and state the estimate for 20 songs.
+- [x] **Step 3:** Set the new threshold everywhere it has a default, and update the README's "How matching works", timings and mic test commands.
 - [ ] **Step 4:** Run both test suites and one fresh review of the changes, fix what matters, and commit.
 
 ### Task 5: Retest (owner)

@@ -7,7 +7,9 @@ Play a song near your phone or laptop and TuneSeek shows the three closest match
 
 ## How matching works
 
-The backend splits a clip into short frames and keeps the loudest frequency in each. Each peak is paired with the next few to make hashes, which are looked up in the catalogue. A song's score is the number of hashes that line up at one point in time: a real match lines up many, a coincidence only a few.
+The backend turns a clip into a spectrogram and keeps the strongest peaks in each part of the range a phone can play and hear (250 to 3800 Hz). Each peak is paired with the next few to make hashes, which are looked up in the catalogue. A song's score is the number of hashes that line up at one point in time: a real match lines up many, a coincidence only a few. Keeping many peaks matters because room echo and small speakers wipe out some of them.
+
+Changing how fingerprints are made means adding every song again, because old and new ones do not match.
 
 `confident` in the response means the best score reached `MATCH_MIN_SCORE`.
 
@@ -82,6 +84,6 @@ Before sharing the address, check two things on the live site:
 - The page finds a match. If every match fails with status 411, Render's proxy is not passing on `Content-Length`; see `guard_uploads` in `backend/uploads.py`.
 - A forged address does not dodge the lockout. Send six requests to `/admin/verify` with a wrong `X-Admin-Password` and a different `CF-Connecting-IP` header each time. The sixth must answer 429.
 
-On Render's free CPU a match takes 2 to 4 seconds, and adding a song about 10 seconds per minute of music. If the backend cannot reach MongoDB when it starts, it exits and Render restarts it.
+On Render's free CPU a match takes 2 to 4 seconds, and adding a song about 12 seconds per minute of music. If the backend cannot reach MongoDB when it starts, it exits and Render restarts it.
 
 Run a single backend instance with one worker, because the rate limits are held in memory. They identify visitors by the `CF-Connecting-IP` header that Render's Cloudflare layer sets; on a host without Cloudflare, revisit `client_address` in `backend/security.py`.
