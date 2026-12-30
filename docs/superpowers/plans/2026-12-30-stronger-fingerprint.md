@@ -55,10 +55,10 @@
 - Produces: `mic_test.py --recordings DIR` adds a `recordings` row judged by file name, and `--positions N` (default 5) samples N clips per song. The report adds, for thresholds from 10 up to the highest right score, how many clips are right and confident and how many outside clips are confident.
 - Produces: a new hardest step `room`, after `echo`: a speaker cut at 250 Hz to 6 kHz, noise 10 dB below the music, and longer echo (`aecho=0.8:0.9:40|90|170|280:0.5|0.4|0.3|0.2`).
 
-- [ ] **Step 1:** Write failing tests: `STEPS` ends with `room`; `--positions 2` doubles `total`; a recordings folder made from generated songs gives `hits == total`; a recording whose name matches no song is an error naming the file.
-- [ ] **Step 2:** Implement, then run `.venv/bin/pytest -q`. Expected: all pass.
-- [ ] **Step 3:** Run it on the 13 tracks with today's fingerprint and add the numbers to `docs/mic-test-results.md` as the baseline.
-- [ ] **Step 4:** Commit.
+- [x] **Step 1:** Write failing tests: `STEPS` ends with `room`; `--positions 2` doubles `total`; a recordings folder made from generated songs gives `hits == total`; a recording whose name matches no song is an error naming the file.
+- [x] **Step 2:** Implement, then run `.venv/bin/pytest -q`. Expected: all pass.
+- [x] **Step 3:** Run it on the 13 tracks with today's fingerprint and add the numbers to `docs/mic-test-results.md` as the baseline.
+- [x] **Step 4:** Commit.
 - [ ] **Step 5 (owner, about 10 minutes):** run `record_tries.py` once, playing the 10 songs and 3 outside songs from a phone or speaker. The Mac asks once to let the terminal use the microphone.
 
 ### Task 2: Peaks and pairs

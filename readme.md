@@ -44,11 +44,12 @@ After changing `requirements.in`, run `uv pip compile requirements.in -o require
 
 ### The mic test
 
-Measures matching on clips that get steadily worse (compressed, band limited, noisy, echoing) and suggests a value for `MATCH_MIN_SCORE`. Nothing touches the database.
+Measures matching on clips that get steadily worse (compressed, band limited, noisy, echoing, played in a room) and suggests a value for `MATCH_MIN_SCORE`. Nothing touches the database. By default the songs, and anything recorded, live in `~/Music/tuneseek`, outside the repository.
 
 ```bash
 cd backend
-.venv/bin/python scripts/mic_test.py --songs ~/songs --outside ~/other-songs
+.venv/bin/python scripts/record_tries.py    # macOS: record each song through the microphone, once
+.venv/bin/python scripts/mic_test.py --songs ~/Music/tuneseek/songs --outside ~/Music/tuneseek/outside --recordings ~/Music/tuneseek/recordings
 ```
 
 ## Backend settings

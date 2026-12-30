@@ -49,3 +49,18 @@ Four tries reached the backend on 2026-12-30, read from its log. The song played
 **Result: fail**, if the order above is right. Three misses leave at most 7 of 10, below the 8 needed. The noise tries and the outside songs were not run, and would not change this.
 
 Try 4 shows that recording, upload and matching all work, so the weak part is the fingerprint, as the automated test suggested.
+
+## Baseline for the stronger fingerprint
+
+The old fingerprint on the repeatable test: 5 clips from each of the 13 songs. `room` is a new, harder step (small speaker, louder noise, longer echo).
+
+| step | right song first | right and confident at 59 | highest outside score |
+|---|---|---|---|
+| clean | 50/50 | 50/50 | 58 |
+| opus | 50/50 | 50/50 | 58 |
+| band | 41/50 | 30/50 | 40 |
+| noise | 41/50 | 27/50 | 40 |
+| echo | 35/50 | 11/50 | 36 |
+| room | 34/50 | 16/50 | 40 |
+
+59 is the lowest threshold that keeps every outside clip out. At that setting the old fingerprint recognises about a third of room-like clips, in line with the live tries (1 of 4).
