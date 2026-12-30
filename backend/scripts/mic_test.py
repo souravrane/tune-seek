@@ -103,8 +103,9 @@ def run(songs: list[Path], outside: list[Path], seconds: float) -> dict:
 
 
 def suggest_threshold(report: dict) -> int | None:
-    """Halfway between the best wrong score and the worst right one, on the hardest clips."""
-    wrong, right = report["echo"]["outside_max_top"], report["echo"]["lowest_correct_top"]
+    """Halfway between the best wrong score on any clip and the worst right one on the hardest clips."""
+    wrong = max((row["outside_max_top"] for row in report.values() if row["outside_max_top"] is not None), default=None)
+    right = report["echo"]["lowest_correct_top"]
     if wrong is None or right is None or wrong >= right:
         return None
     return (wrong + right + 1) // 2

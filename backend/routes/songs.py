@@ -6,6 +6,7 @@ from audio_processing.matcher import rank_matches
 from models.schemas import Match, MatchResponse, SongList
 from security import TOO_MANY_MATCHES, client_address
 from uploads import temp_audio
+from utils.logger import logger
 
 router = APIRouter()
 
@@ -46,5 +47,6 @@ def match_audio(request: Request, file: UploadFile) -> MatchResponse:
     # Cut to three only after dropping ids without a song, such as an upload still being stored.
     songs = catalogue.get_songs([song_id for song_id, _ in ranked])
     matches = [Match(**songs[song_id], score=score) for song_id, score in ranked if song_id in songs][:TOP_MATCHES]
+    logger.info("Match: %s", ", ".join(f"{match.name} {match.score}" for match in matches) or "nothing in common")
     confident = bool(matches) and matches[0].score >= settings.match_min_score
     return MatchResponse(matches=matches, confident=confident, query_hashes=len(hashes))

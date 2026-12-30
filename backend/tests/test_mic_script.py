@@ -16,7 +16,13 @@ def test_run_on_generated_songs(tmp_path):
 
 
 def test_threshold_sits_between_outside_and_correct_scores():
-    assert suggest_threshold({"echo": {"outside_max_top": 10, "lowest_correct_top": 40}}) == 25
-    assert suggest_threshold({"echo": {"outside_max_top": 40, "lowest_correct_top": 40}}) is None
-    assert suggest_threshold({"echo": {"outside_max_top": None, "lowest_correct_top": 40}}) is None
-    assert suggest_threshold({"echo": {"outside_max_top": 10, "lowest_correct_top": None}}) is None
+    def report(echo_outside, echo_right, clean_outside=5):
+        clean = {"outside_max_top": clean_outside, "lowest_correct_top": 300}
+        return {"clean": clean, "echo": {"outside_max_top": echo_outside, "lowest_correct_top": echo_right}}
+
+    assert suggest_threshold(report(10, 40)) == 25
+    assert suggest_threshold(report(40, 40)) is None
+    assert suggest_threshold(report(None, 40, None)) is None
+    assert suggest_threshold(report(10, None)) is None
+    # An outside song can score higher on a clean clip than on a noisy one, and must still be refused.
+    assert suggest_threshold(report(21, 26, clean_outside=52)) is None
