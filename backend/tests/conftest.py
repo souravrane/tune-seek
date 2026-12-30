@@ -1,3 +1,4 @@
+import mongomock
 import numpy as np
 import pytest
 import soundfile
@@ -5,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from config import Settings
 from main import create_app
+from models.database import Catalogue
 
 SR = 8192
 
@@ -31,6 +33,13 @@ def settings():
 
 
 @pytest.fixture
-def client(settings):
+def catalogue():
+    catalogue = Catalogue(mongomock.MongoClient().db)
+    catalogue.setup_indexes()
+    return catalogue
+
+
+@pytest.fixture
+def client(settings, catalogue):
     # Not used as a context manager, so the lifespan (which connects to MongoDB) never runs.
-    return TestClient(create_app(settings, None))
+    return TestClient(create_app(settings, catalogue))
