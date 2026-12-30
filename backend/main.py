@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from pymongo.errors import PyMongoError
 
 from config import Settings, load_settings
+from routes.admin import router as admin_router
 from routes.songs import router as song_router
 from security import RateLimiter
 from uploads import limit_body
@@ -34,6 +35,7 @@ def create_app(settings: Settings | None = None, catalogue=None) -> FastAPI:
     app.state.settings = settings
     app.state.catalogue = catalogue
     app.state.match_limiter = RateLimiter(settings.match_rate_limit, 60)
+    app.state.admin_limiter = RateLimiter(settings.admin_fail_limit, 15 * 60)
     app.add_exception_handler(PyMongoError, database_unavailable)
     app.middleware("http")(limit_body)
     # Added last so it wraps everything: refusals need CORS headers too, or the browser hides them.
@@ -44,6 +46,10 @@ def create_app(settings: Settings | None = None, catalogue=None) -> FastAPI:
         allow_headers=["X-Admin-Password"],
     )
     app.include_router(song_router)
+    if settings.admin_password:
+        app.include_router(admin_router)
+    else:
+        logger.warning("ADMIN_PASSWORD is not set, so the admin routes are switched off.")
     return app
 
 

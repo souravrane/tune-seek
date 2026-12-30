@@ -1,8 +1,9 @@
+import hmac
 import time
 from collections import defaultdict, deque
 from threading import Lock
 
-from fastapi import Request
+from fastapi import HTTPException, Request
 
 PRUNE_ABOVE = 1000
 
@@ -28,6 +29,11 @@ class RateLimiter:
             hits.append(self.clock())
             return True
 
+    def blocked(self, key: str) -> bool:
+        """Whether the key is over its limit, without recording a hit."""
+        with self._lock:
+            return len(self._recent(key)) >= self.limit
+
     def _recent(self, key: str) -> deque:
         hits = self._hits[key]
         while hits and hits[0] <= self.clock() - self.window:
@@ -47,3 +53,14 @@ def client_address(request: Request) -> str:
     deliberately ignored: Render only appends to it, so a client can forge its first entry.
     """
     return request.headers.get("CF-Connecting-IP") or (request.client.host if request.client else "unknown")
+
+
+def require_admin(request: Request) -> None:
+    """Allow the request only with the admin password, and slow down guessing."""
+    state, address = request.app.state, client_address(request)
+    if state.admin_limiter.blocked(address):
+        raise HTTPException(429, "Too many wrong tries. Wait 15 minutes.")
+    given = request.headers.get("X-Admin-Password", "").encode()
+    if not hmac.compare_digest(given, state.settings.admin_password.encode()):
+        state.admin_limiter.allow(address)
+        raise HTTPException(401, "Wrong admin password.")
