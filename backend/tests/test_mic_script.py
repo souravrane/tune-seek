@@ -1,6 +1,7 @@
 import pytest
 from conftest import SR, make_song, write_wav
 
+from config import Settings
 from scripts.mic_test import STEPS, format_report, run, suggest_threshold
 
 
@@ -56,6 +57,16 @@ def test_threshold_lets_through_one_outside_clip_in_thirty():
     assert suggest_threshold(report([5] * 28 + [50, 60], [7] * 30)) == 51
     assert suggest_threshold(report([5, 9], [12, 4])) == 13  # too few clips to forgive any
     assert suggest_threshold(report([], [])) is None
+
+
+def test_recordings_never_choose_the_threshold_they_are_judged_by():
+    report = {"room": {"outside_scores": [4, 9]}, "recordings": {"outside_scores": [3, 45]}}
+    assert suggest_threshold(report) == 10
+
+
+def test_report_always_shows_the_default_threshold(library):
+    songs, outside = library
+    assert f"| {Settings().match_min_score} |" in format_report(run(songs, outside, seconds=5, positions=1))
 
 
 def test_report_shows_what_each_threshold_costs(library):

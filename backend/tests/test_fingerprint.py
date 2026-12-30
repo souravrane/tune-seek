@@ -1,5 +1,5 @@
 import tracemalloc
-from collections import Counter
+from collections import Counter, defaultdict
 
 import numpy as np
 import pytest
@@ -8,6 +8,7 @@ from conftest import SR, make_song, write_wav
 from audio_processing import audio_fingerprinting
 from audio_processing.audio_fingerprinting import AudioError, extract_fingerprint
 from audio_processing.hashing import PAIRS_PER_PEAK, create_hashes, pack_hash
+from audio_processing.matcher import rank_matches
 
 
 def tone(hertz, seconds, loudness=0.3):
@@ -87,3 +88,15 @@ def test_overlong_song_is_refused(tmp_path):
     path = write_wav(tmp_path, np.tile(make_song(1), 76), "mix.wav")  # 15 min 12 s
     with pytest.raises(AudioError, match="longer than 15 minutes"):
         extract_fingerprint(path)
+
+
+def test_clip_starting_between_two_frames_still_finds_its_song(tmp_path):
+    songs = {seed: make_song(seed, seconds=30) for seed in (1, 2, 3)}
+    index = defaultdict(list)
+    for seed, samples in songs.items():
+        for value, offset in create_hashes(extract_fingerprint(write_wav(tmp_path, samples, f"{seed}.wav"))):
+            index[value].append({"tune_id": str(seed), "hash": value, "offset": offset})
+    start = 8 * SR + audio_fingerprinting.HOP_LENGTH // 2  # half a frame off, the worst case
+    clip = write_wav(tmp_path, songs[2][start : start + 10 * SR], "clip.wav")
+    ranked = rank_matches(create_hashes(extract_fingerprint(clip)), lambda values: [r for v in values for r in index[v]])
+    assert ranked[0][0] == "2" and ranked[0][1] >= 20 and ranked[0][1] > 3 * (ranked[1][1] if len(ranked) > 1 else 0)

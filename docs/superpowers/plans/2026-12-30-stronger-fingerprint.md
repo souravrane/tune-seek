@@ -41,7 +41,7 @@
 ## Review Focus
 
 1. A sustained note or near-silent passage: few peaks, no error, and no flood of identical hashes. Task 2.
-2. A clip that starts between two frames: scores nearly the same as an aligned one. Task 3.
+2. A clip that starts between two frames: scores lower than an aligned one (measured: about a third), but still far above every other song. Task 3.
 3. The same song from a different file or bitrate: still refused as a duplicate. Task 3.
 
 ---
@@ -112,7 +112,7 @@ Starting values, to be tuned in Step 4:
 - [x] **Step 1:** Empty the local catalogue (test songs only; old and new hashes do not mix) and add the 10 songs again.
 - [x] **Step 2:** Time one match and a 14 minute upload in the container at 0.1 CPU and 512 MB, and measure the database size. Compare with the Targets table and state the estimate for 20 songs.
 - [x] **Step 3:** Set the new threshold everywhere it has a default, and update the README's "How matching works", timings and mic test commands.
-- [ ] **Step 4:** Run both test suites and one fresh review of the changes, fix what matters, and commit.
+- [x] **Step 4:** Run both test suites and one fresh review of the changes, fix what matters, and commit.
 
 ### Task 5: Retest (owner)
 

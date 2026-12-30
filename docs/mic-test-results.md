@@ -95,3 +95,10 @@ Several peaks per moment, each paired with the next 8, instead of one peak per f
 | Adding a 14 minute song | 175 s | |
 | Memory peak, 14 minute song | 183 MiB | 350 MB |
 | Database, 10 songs (31 minutes) | 12 MB on disk with indexes | 200 MB for 20 songs |
+
+**Known limits**, from an independent review:
+
+- A clip that starts exactly between two frames scores about a third of a perfectly aligned one. It still scores at least 30 times the runner up on clean clips, and the test above already includes this effect.
+- A long held note can score up to 28 against another clean held note at the same pitch. With room noise this drops below 8.
+- The duplicate check misses a copy whose speed or pitch was changed, and a song whose middle 20 seconds are silent.
+- Very quiet hiss in an intro or outro is stored like music, which wastes a little space.

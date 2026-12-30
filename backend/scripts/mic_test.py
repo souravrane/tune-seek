@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from audio_processing.audio_fingerprinting import AudioError, extract_fingerprint
 from audio_processing.hashing import create_hashes
 from audio_processing.matcher import rank_matches
+from config import Settings
 
 # Each step does more of what a phone in a room does to the music. Noise is relative to the music's loudness.
 STEPS = [
@@ -134,9 +135,14 @@ def confident(scores: list[int], threshold: int) -> int:
 
 
 def suggest_threshold(report: dict) -> int | None:
-    """The lowest threshold that lets through at most one outside clip in thirty on every step."""
+    """The lowest threshold that lets through at most one outside clip in thirty on every step.
+
+    Recordings are left out: they are the check on the threshold, so they must not choose it.
+    """
     lowest = []
-    for row in report.values():
+    for name, row in report.items():
+        if name == "recordings":
+            continue
         if scores := sorted(row["outside_scores"], reverse=True):
             lowest.append(scores[min(int(len(scores) * FORGIVEN), len(scores) - 1)] + 1)
     return max(lowest, default=None)
@@ -153,10 +159,10 @@ def format_report(report: dict) -> str:
 
     suggested = suggest_threshold(report)
     best = max((max(row["right_scores"], default=0) for row in report.values()), default=0)
-    thresholds = {round(10 * 1.5**n) for n in range(12)} | ({suggested} if suggested else set())
+    thresholds = {round(10 * 1.5**n) for n in range(12)} | ({suggested} if suggested else set()) | {Settings().match_min_score}
     lines += ["", "Each cell: right song first and confident, then outside songs wrongly confident.", ""]
     lines += ["| threshold | " + " | ".join(report) + " |", "|---" * (len(report) + 1) + "|"]
-    for threshold in sorted(value for value in thresholds if value <= max(best, suggested or 0)):
+    for threshold in sorted(value for value in thresholds if value <= max(best, suggested or 0, Settings().match_min_score)):
         cells = [f"{confident(row['right_scores'], threshold)}/{row['total']}, "
                  f"{confident(row['outside_scores'], threshold)}/{len(row['outside_scores'])}" for row in report.values()]
         lines.append(f"| {threshold} | " + " | ".join(cells) + " |")
