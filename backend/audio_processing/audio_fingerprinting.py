@@ -1,47 +1,34 @@
-import numpy as np
 import librosa
-from utils.logger import log_function
+import numpy as np
 
-@log_function
-def extract_fingerprint(audio_path, duration=None):
-    # Load the audio file (only the first 'duration' seconds)
-    audio_waveform, sample_rate = librosa.load(audio_path, sr=8192, mono=True, duration=duration)
-    print(f"Sample rate: {sample_rate}, Audio waveform shape: {audio_waveform.shape}")
+from utils.logger import logger
 
-    # Check the energy of the audio waveform
-    energy = np.sum(audio_waveform**2)
-    print(f"Audio waveform energy: {energy}")
-    if energy < 1e-6:
-        print("Audio file has very low energy. Please check the input file.")
-        return []
+SAMPLE_RATE = 8192
+N_FFT = 2048
+HOP_LENGTH = 512
+MIN_ENERGY = 1e-6
 
-    # Compute the STFT with improved parameters
-    stft = np.abs(librosa.stft(audio_waveform, n_fft=2048, hop_length=512))
-    print(f"STFT shape: {stft.shape}")  # Rows = frequency bins, Columns = time frames
 
-    # Get the frequency bins corresponding to the rows of the STFT matrix
-    frequencies = np.fft.rfftfreq(2048, d=1/sample_rate)
-    print(f"Frequency bins (first 10): {frequencies[:10]}")
+class AudioError(Exception):
+    """The audio cannot be used. The message is safe to show a visitor."""
 
-    # Compute frame energies
-    frame_energies = np.sum(stft, axis=0)
-    print(f"Frame energies (first 10): {frame_energies[:10]}")
 
-    # Find the row index of the maximum magnitude for each time frame
-    peak_indices = np.argmax(stft, axis=0)
+def extract_fingerprint(audio_path, duration: float | None = None) -> list[tuple[int, int]]:
+    """Return (frame, loudest frequency bin) pairs, skipping silent frames."""
+    try:
+        waveform, _ = librosa.load(audio_path, sr=SAMPLE_RATE, mono=True, duration=duration)
+    except Exception as error:
+        logger.info("Undecodable audio: %r", error)
+        raise AudioError("Could not read that audio file.") from error
 
-    # Ignore frames with very low energy
-    peak_indices[frame_energies < 1e-6] = -1  # Mark low-energy frames
-    print(f"Peak indices (first 10): {peak_indices[:10]}")
+    fingerprint = []
+    if np.sum(waveform**2) >= MIN_ENERGY:
+        stft = np.abs(librosa.stft(waveform, n_fft=N_FFT, hop_length=HOP_LENGTH))
+        audible = np.sum(stft, axis=0) >= MIN_ENERGY
+        peaks = np.argmax(stft, axis=0)
+        fingerprint = [(int(t), int(peaks[t])) for t in np.flatnonzero(audible)]
+    if len(fingerprint) < 2:
+        raise AudioError("That clip is silent or too short to match.")
 
-    # Map the row indices to their corresponding frequencies
-    peak_frequencies = np.zeros_like(peak_indices, dtype=np.float32)
-    valid_frames = peak_indices >= 0
-    peak_frequencies[valid_frames] = frequencies[peak_indices[valid_frames]]
-    print(f"Peak frequencies (first 10): {peak_frequencies[:10]}")
-
-    # Create the fingerprint as (time frame, frequency)
-    fingerprint = [(t, float(peak_frequencies[t])) for t in range(len(peak_frequencies)) if valid_frames[t]]
-    print(f"Fingerprint (first 10): {fingerprint[:10]}")
-
+    logger.debug("Fingerprinted %s: %d frames", audio_path, len(fingerprint))
     return fingerprint
