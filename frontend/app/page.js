@@ -1,103 +1,207 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
-  return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm/6 text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-[family-name:var(--font-geist-mono)] font-semibold">
-              app/page.js
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+import {
+  ClockIcon, EarIcon, FileAudioIcon, MicrophoneIcon, MicrophoneSlashIcon, UploadSimpleIcon, WifiSlashIcon,
+} from "@phosphor-icons/react";
+import { useEffect, useReducer, useRef, useState } from "react";
+import CatalogueList from "@/components/CatalogueList";
+import ListenControl from "@/components/ListenControl";
+import Notice from "@/components/Notice";
+import ResultList, { ResultSkeleton } from "@/components/ResultList";
+import Shell from "@/components/Shell";
+import { ApiError, listSongs, matchAudio, withWake } from "@/lib/api.mjs";
+import { announce, countSongs, initialState, reduce } from "@/lib/listen-state.mjs";
+import { recordClip } from "@/lib/recorder.mjs";
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+const RECORD_SECONDS = 10;
+const MAX_CLIP_BYTES = 10 * 1024 * 1024;
+
+const ERRORS = {
+  rateLimited: { icon: ClockIcon, title: "Too many tries", text: "Wait a minute and try again." },
+  tooLarge: { icon: FileAudioIcon, title: "That file is over 10 MB", text: "Choose a shorter clip." },
+  badAudio: { icon: FileAudioIcon, title: "That clip did not work" },
+  unreachable: {
+    icon: WifiSlashIcon,
+    title: "The server is not responding",
+    text: "Check your connection and try again.",
+  },
+};
+
+export default function ListenPage() {
+  const [state, dispatch] = useReducer(reduce, initialState);
+  const [songs, setSongs] = useState(null);
+  const recording = useRef(null);
+  const picker = useRef(null);
+  const busy = ["requesting", "listening", "matching", "waking"].includes(state.view);
+
+  useEffect(() => {
+    // Also wakes a sleeping backend while the visitor is still reading.
+    withWake(() => listSongs()).then((body) => setSongs(body.songs), () => {});
+    return () => recording.current?.abort();
+  }, []);
+
+  async function match(clip) {
+    try {
+      if (clip.size > MAX_CLIP_BYTES) throw new ApiError(413, "That file is over 10 MB.");
+      const response = await withWake(() => matchAudio(clip), { onWaking: () => dispatch({ type: "waking" }) });
+      dispatch({ type: "matched", response });
+    } catch (error) {
+      dispatch({ type: "failed", error });
+    }
+  }
+
+  async function listen() {
+    const controller = new AbortController();
+    recording.current = controller;
+    dispatch({ type: "listen" });
+    let clip;
+    try {
+      clip = await recordClip({
+        seconds: RECORD_SECONDS,
+        signal: controller.signal,
+        onStart: (seconds) => dispatch({ type: "recordingStarted", seconds }),
+        onTick: (secondsLeft) => dispatch({ type: "tick", secondsLeft }),
+      });
+    } catch (error) {
+      dispatch(controller.signal.aborted ? { type: "cancel" } : { type: "failed", error });
+      return;
+    }
+    dispatch({ type: "recorded" });
+    await match(clip);
+  }
+
+  function choose(file) {
+    if (!file || busy) return;
+    dispatch({ type: "fileChosen" });
+    match(file);
+  }
+
+  const chooseButton = (className, label) => (
+    <button type="button" className={`btn ${className}`} onClick={() => picker.current.click()}>
+      <UploadSimpleIcon size={16} aria-hidden />{label}
+    </button>
+  );
+
+  const again = (
+    <div className="mt-6 flex flex-col items-center gap-2">
+      <button type="button" className="btn button-md" onClick={listen} autoFocus>
+        <MicrophoneIcon size={16} aria-hidden />Listen again
+      </button>
+      {chooseButton("btn-text button-sm", "or choose an audio file")}
     </div>
+  );
+
+  const micBlocked = state.view === "error" && state.kind === "micBlocked";
+  const problem = state.view === "error" && ERRORS[state.kind];
+  const { matches, query_hashes: queryHashes } = state.response ?? {};
+
+  return (
+    <Shell
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => {
+        event.preventDefault();
+        choose(event.dataTransfer.files[0]);
+      }}
+      footer={
+        <div className="text-center">
+          {songs && <CatalogueList songs={songs} />}
+          <p className="caption-5 mt-2 text-muted">
+            Clips are sent to the server for matching and deleted right after.
+          </p>
+        </div>
+      }
+    >
+      <p className="sr-only" role="status">{announce(state)}</p>
+      <input
+        ref={picker}
+        type="file"
+        accept="audio/*"
+        hidden
+        onChange={(event) => {
+          choose(event.target.files[0]);
+          event.target.value = "";
+        }}
+      />
+
+      {(["idle", "requesting", "listening"].includes(state.view) || micBlocked) && (
+        <div className="mt-12 text-center">
+          <h1 className="heading-4 hero-text">Play a song.<br />See what it matches.</h1>
+          <p className="body-6 mt-3 text-muted">
+            Hold your device near the music. TuneSeek ranks the three closest songs in its catalogue.
+          </p>
+        </div>
+      )}
+
+      {["idle", "requesting", "listening"].includes(state.view) && (
+        <div className="mt-12 flex flex-col items-center gap-4">
+          <ListenControl state={state} onListen={listen} onCancel={() => recording.current?.abort()} />
+          {state.view === "idle" && chooseButton("btn-text button-sm", "or choose an audio file")}
+        </div>
+      )}
+
+      {micBlocked && (
+        <>
+          <Notice icon={MicrophoneSlashIcon} title="Microphone is blocked" className="mt-8">
+            Allow microphone access in your browser settings, or choose an audio file instead.
+          </Notice>
+          <div className="mt-6 flex flex-col items-center gap-2">
+            {chooseButton("button-md", "Choose an audio file")}
+            <button type="button" className="btn btn-text button-sm" onClick={listen}>Try the microphone again</button>
+          </div>
+        </>
+      )}
+
+      {["matching", "waking"].includes(state.view) && (
+        <div className="mt-8">
+          <h1 className="heading-6">
+            {state.view === "waking"
+              ? "Waking the server"
+              : `Comparing against ${songs ? countSongs(songs.length) : "the catalogue"}`}
+          </h1>
+          <p className="caption-2 mt-1 mb-3 text-muted">
+            {state.view === "waking" ? "This can take up to a minute." : "This takes a few seconds."}
+          </p>
+          <ResultSkeleton />
+        </div>
+      )}
+
+      {state.view === "result" && (
+        <div className="mt-8">
+          <h1 className="heading-6">Top matches</h1>
+          <p className="caption-2 mt-1 mb-3 text-muted">
+            Score counts the fingerprint hashes that line up in time with each song. This clip
+            had {queryHashes.toLocaleString()}.
+          </p>
+          <ResultList matches={matches} emphasise />
+          {again}
+        </div>
+      )}
+
+      {state.view === "notConfident" && (
+        <>
+          <Notice icon={EarIcon} title="Nothing matched strongly" className="mt-8 mb-4">
+            Move closer to the speaker and try again. These were the closest.
+          </Notice>
+          <ResultList matches={matches} emphasise={false} />
+          {again}
+        </>
+      )}
+
+      {state.view === "nothing" && (
+        <>
+          <Notice icon={EarIcon} title="No song in the catalogue shares anything with that clip" className="mt-8">
+            Try again closer to the speaker.
+          </Notice>
+          {again}
+        </>
+      )}
+
+      {problem && (
+        <>
+          <Notice icon={problem.icon} title={problem.title} className="mt-8">{problem.text ?? state.detail}</Notice>
+          {again}
+        </>
+      )}
+    </Shell>
   );
 }
