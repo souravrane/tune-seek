@@ -68,6 +68,8 @@ Limits: 10 MB per clip and 10 tries a minute, 30 MB and 15 minutes per song, 5 w
 
 ## Deploy on free tiers
 
+What runs where, for later reference: [docs/cloud-services.md](docs/cloud-services.md).
+
 1. **MongoDB Atlas:** create a free cluster and a database user with a generated password. Allow network access from anywhere, since Render's free tier has no fixed address. Copy the connection string.
 2. **Render:** choose New, then Blueprint, and pick this repository; `render.yaml` does the rest. Enter `MONGODB_URI`, a long random `ADMIN_PASSWORD`, and `https://example.com` as a temporary `ALLOWED_ORIGINS`. Check that `/health` answers.
 3. **Vercel:** import the repository with `frontend` as the root directory. Set `NEXT_PUBLIC_API_URL` to the Render address, with no trailing slash.
