@@ -102,3 +102,17 @@ Several peaks per moment, each paired with the next 8, instead of one peak per f
 - A long held note can score up to 28 against another clean held note at the same pitch. With room noise this drops below 8.
 - The duplicate check misses a copy whose speed or pitch was changed, and a song whose middle 20 seconds are silent.
 - Very quiet hiss in an intro or outro is stored like music, which wastes a little space.
+
+### Live tries with the new fingerprint
+
+Three of the 16 tries reached the backend on 2026-12-30, read from its log. The song played is taken from the agreed order. The threshold was 20.
+
+| Try | Played | Top three and scores | Right song first | Confident |
+|---|---|---|---|---|
+| 1 | Bossa Antigua | Bossa Antigua 175, Carefree 3, Desert City 3 | yes | yes |
+| 2 | Carefree | Bossa Antigua 3, Desert City 2, Funkorama 2 | no | no |
+| 3 | Desert City | Desert City 86, Bossa Antigua 4, Carefree 3 | yes | yes |
+
+**Result: not decided yet.** Two of three are right. Tries 4 to 16 have not been run, including all the noise and outside tries. Bossa Antigua and Desert City both failed with the old fingerprint.
+
+Try 2 found almost nothing in common with any song. The clip is not kept, so the cause is unknown: another version of the track, the music not playing, or a real miss are all possible.
