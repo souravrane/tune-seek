@@ -1,11 +1,16 @@
 from contextlib import asynccontextmanager
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pymongo.errors import PyMongoError
 
 from config import Settings, load_settings
 from routes.songs import router as song_router
+from security import RateLimiter
+from uploads import limit_body
+from utils.logger import logger
 
 
 @asynccontextmanager
@@ -18,11 +23,20 @@ async def lifespan(app: FastAPI):
     yield
 
 
+def database_unavailable(request: Request, error: PyMongoError) -> JSONResponse:
+    logger.error("Database error: %s", error)
+    return JSONResponse({"detail": "The song catalogue is not available right now. Try again soon."}, 503)
+
+
 def create_app(settings: Settings | None = None, catalogue=None) -> FastAPI:
     settings = settings or load_settings()
     app = FastAPI(title="TuneSeek", description="Music recognition showcase API", lifespan=lifespan)
     app.state.settings = settings
     app.state.catalogue = catalogue
+    app.state.match_limiter = RateLimiter(settings.match_rate_limit, 60)
+    app.add_exception_handler(PyMongoError, database_unavailable)
+    app.middleware("http")(limit_body)
+    # Added last so it wraps everything: refusals need CORS headers too, or the browser hides them.
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.allowed_origins),

@@ -22,7 +22,7 @@ def extract_fingerprint(audio_path, duration: float | None = None) -> list[tuple
         raise AudioError("Could not read that audio file.") from error
 
     fingerprint = []
-    if np.sum(waveform**2) >= MIN_ENERGY:
+    if len(waveform) >= N_FFT and np.sum(waveform**2) >= MIN_ENERGY:
         stft = np.abs(librosa.stft(waveform, n_fft=N_FFT, hop_length=HOP_LENGTH))
         audible = np.sum(stft, axis=0) >= MIN_ENERGY
         peaks = np.argmax(stft, axis=0)
