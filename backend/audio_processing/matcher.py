@@ -1,57 +1,25 @@
-from collections import defaultdict, Counter
-from models.database import db, find_matching_hashes, get_tune_by_id
-from utils.logger import log_function
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterable, Mapping
 
-def create_hashes(fingerprint, tag_range=5):
-    """Creates hashes from fingerprint peaks by pairing anchor points with nearby peaks."""
-    hashes = list()
 
-    for i in range(len(fingerprint) - 1):
-        anchor_time, anchor_freq = fingerprint[i]
+def rank_matches(
+    audio_hashes: list[tuple[int, int]],
+    find_hashes: Callable[[list[int]], Iterable[Mapping]],
+    top_n: int | None = 3,
+) -> list[tuple[str, int]]:
+    """Rank tunes by how many of the clip's hashes line up at one time offset. top_n=None returns all."""
+    query_offsets = defaultdict(list)
+    for hash_value, offset in audio_hashes:
+        query_offsets[hash_value].append(offset)
 
-        # Pair with the next peak in the tag range
-        for j in range(i + 1, min(i + tag_range, len(fingerprint))):
-            target_time, target_freq = fingerprint[j]
-            
-            # Compute time difference
-            delta_t = target_time - anchor_time
+    alignments = defaultdict(Counter)
+    for row in find_hashes(list(query_offsets)):
+        for offset in query_offsets[row["hash"]]:
+            alignments[row["tune_id"]][row["offset"] - offset] += 1
 
-            # Create hash
-            hash_value = (int(anchor_freq), int(target_freq), int(delta_t))
-            hashes.append((hash_value, int(anchor_time)))  # Store with song offset time
-
-    return hashes
-
-def match_fingerprint(audio_hashes):
-    """Finds best matching song using hashes and offset times."""
-    match_scores = defaultdict(list)
-
-    for query_hash, query_offset in audio_hashes:
-        results = find_matching_hashes(query_hash)
-        
-        for result in results:
-            song_id = result["tune_id"]
-            song_offset = result["offset"]
-
-            # Compute offset difference
-            offset_diff = song_offset - query_offset
-            match_scores[song_id].append(offset_diff)
-
-    # Find and return the tune with the highest match score
-    highest_match = None
-    highest_score = 0
-
-    for song_id, offsets in match_scores.items():
-        histogram = Counter(offsets)
-        # Get the most common offset and its count
-        if histogram:
-            most_common = histogram.most_common(1)[0]
-            peak_count = most_common[1]
-            
-            if peak_count > highest_score:
-                highest_score = peak_count
-                highest_match = song_id
-    
-    # Return the highest matching tune or None if no matches found
-    return get_tune_by_id(highest_match)
-
+    # Neighbouring offsets count together: a clip that starts between two frames splits its hits over both.
+    scores = [
+        (tune_id, max(count + counts.get(offset + 1, 0) for offset, count in counts.items()))
+        for tune_id, counts in alignments.items()
+    ]
+    return sorted(scores, key=lambda item: (-item[1], item[0]))[:top_n]
