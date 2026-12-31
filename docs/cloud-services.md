@@ -41,7 +41,7 @@ Visitor's browser ──> Vercel   (the page itself, at tuneseek.souravrane.com)
 | `MATCH_MIN_SCORE` | From the mic test |
 | `MAX_SONGS` | `20` |
 
-**MongoDB Atlas:** a database user with a generated password, and network access from anywhere, because Render's free plan has no fixed address.
+**MongoDB Atlas:** AWS Singapore (`ap-southeast-1`), the same region as Render; a database user with a generated password, and network access from anywhere, because Render's free plan has no fixed address.
 
 **Uptime monitor:** requests `<Render address>/health` every 5 minutes.
 
@@ -49,7 +49,7 @@ Visitor's browser ──> Vercel   (the page itself, at tuneseek.souravrane.com)
 
 - **Render** sleeps after 15 minutes without requests and takes about a minute to wake, which is what the monitor prevents. Its 750 free hours a month cover one always-awake service, not two.
 - **Render** has 512 MB of memory and a tenth of a CPU: about 2 to 4 seconds a match, and roughly 12 seconds per minute of music when adding a song.
-- **Atlas** holds 512 MB, far more than 20 songs need.
+- **Atlas** holds 512 MB, far more than 20 songs need. It pauses a free cluster after 30 days without connections; the uptime monitor keeps the backend, and so the database, in use.
 
 ## Common changes
 
